@@ -1,0 +1,177 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  BM
+  SALESMAN
+}
+
+enum DealerCategory {
+  PLATINUM
+  GOLD
+  SILVER
+  GENERAL
+}
+
+enum VisitPurpose {
+  FOLLOW_UP
+  NEW_BUSINESS
+  COMPLAINT
+  DEMO
+  PAYMENT_COLLECTION
+  RELATIONSHIP_VISIT
+  OTHER
+}
+
+enum VisitStatus {
+  COMPLETED
+  PLANNED
+  CANCELLED
+}
+
+enum VisitorRole {
+  SALESMAN
+  BM
+}
+
+enum NotificationType {
+  TARGET_SET
+  TARGET_ACHIEVED
+  VISIT_REMINDER
+  SYSTEM
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  phone     String?
+  role      Role
+  bmId      String?
+  region    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  bm              User?              @relation("SalesmanBM", fields: [bmId], references: [id])
+  salesmen        User[]             @relation("SalesmanBM")
+  visits          Visit[]
+  targetsReceived VisitTarget[]      @relation("TargetSalesman")
+  targetsSet      VisitTarget[]      @relation("TargetSetByBM")
+  assignments     DealerAssignment[] @relation("SalesmanAssignments")
+  assignedDeals   DealerAssignment[] @relation("AssignedByUser")
+  notifications   Notification[]
+
+  @@index([bmId])
+  @@index([role])
+  @@map("users")
+}
+
+model Dealer {
+  id         String         @id @default(uuid())
+  name       String
+  shopName   String?
+  phone      String?
+  address    String?
+  city       String?
+  region     String?
+  dealerCode String?        @unique
+  category   DealerCategory @default(GENERAL)
+  isActive   Boolean        @default(true)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  visits      Visit[]
+  assignments DealerAssignment[]
+
+  @@index([region])
+  @@index([category])
+  @@index([isActive])
+  @@map("dealers")
+}
+
+model Visit {
+  id          String       @id @default(uuid())
+  visitorId   String
+  visitorRole VisitorRole
+  dealerId    String
+  visitDate   DateTime
+  visitTime   String?
+  checkInLat  Float?
+  checkInLng  Float?
+  photoUrl    String?
+  remarks     String?
+  purpose     VisitPurpose @default(OTHER)
+  status      VisitStatus  @default(COMPLETED)
+  outcome     String?
+  nextAction  String?
+  month       Int
+  year        Int
+  editHistory Json?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  visitor User   @relation(fields: [visitorId], references: [id])
+  dealer  Dealer @relation(fields: [dealerId], references: [id])
+
+  @@index([visitorId, month, year])
+  @@index([dealerId, month, year])
+  @@index([visitDate])
+  @@index([month, year])
+  @@map("visits")
+}
+
+model VisitTarget {
+  id          String   @id @default(uuid())
+  salesmanId  String
+  setBmId     String
+  targetMonth Int
+  targetYear  Int
+  targetCount Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  salesman User @relation("TargetSalesman", fields: [salesmanId], references: [id])
+  setBM    User @relation("TargetSetByBM", fields: [setBmId], references: [id])
+
+  @@unique([salesmanId, targetMonth, targetYear])
+  @@map("visit_targets")
+}
+
+model DealerAssignment {
+  id         String   @id @default(uuid())
+  dealerId   String
+  salesmanId String
+  assignedBy String?
+  assignedAt DateTime @default(now())
+  isPrimary  Boolean  @default(true)
+
+  dealer   Dealer @relation(fields: [dealerId], references: [id])
+  salesman User   @relation("SalesmanAssignments", fields: [salesmanId], references: [id])
+  assigner User?  @relation("AssignedByUser", fields: [assignedBy], references: [id])
+
+  @@unique([dealerId, salesmanId])
+  @@map("dealer_assignments")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  title     String?
+  message   String?
+  type      NotificationType @default(SYSTEM)
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("notifications")
+}

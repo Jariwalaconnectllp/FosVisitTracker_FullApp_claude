@@ -1,0 +1,12 @@
+const router = require('express').Router();
+const { getDealers, getDealer, getDealerVisits, createDealer, updateDealer, toggleDealer, assignDealer } = require('../controllers/dealers.controller');
+const { protect, requireRole } = require('../middleware/auth.middleware');
+router.use(protect);
+router.get('/', getDealers);
+router.post('/', requireRole('BM', 'ADMIN'), createDealer);
+router.get('/:id', getDealer);
+router.patch('/:id', requireRole('BM', 'ADMIN'), updateDealer);
+router.patch('/:id/toggle', requireRole('BM', 'ADMIN'), toggleDealer);
+router.get('/:id/visits', getDealerVisits);
+router.post('/:id/assign', requireRole('BM', 'ADMIN'), assignDealer);
+module.exports = router;

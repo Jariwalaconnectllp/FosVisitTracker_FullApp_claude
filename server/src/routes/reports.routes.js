@@ -1,0 +1,12 @@
+const router = require('express').Router();
+const { dealerVisitReport, salesmanPerformanceReport, monthlySummary, dealerCoverageReport, purposeAnalysis, bmVsSalesmanReport, exportExcel } = require('../controllers/reports.controller');
+const { protect } = require('../middleware/auth.middleware');
+router.use(protect);
+router.get('/dealer-visits', dealerVisitReport);
+router.get('/salesman-performance', salesmanPerformanceReport);
+router.get('/monthly-summary', monthlySummary);
+router.get('/dealer-coverage', dealerCoverageReport);
+router.get('/purpose-analysis', purposeAnalysis);
+router.get('/bm-vs-salesman', bmVsSalesmanReport);
+router.get('/export/excel', exportExcel);
+module.exports = router;

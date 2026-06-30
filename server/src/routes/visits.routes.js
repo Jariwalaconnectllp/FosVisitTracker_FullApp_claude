@@ -1,0 +1,12 @@
+const router = require('express').Router();
+const { logVisit, getVisits, getVisit, updateVisit, deleteVisit, getDashboardStats } = require('../controllers/visits.controller');
+const { protect } = require('../middleware/auth.middleware');
+const { upload } = require('../middleware/upload.middleware');
+router.use(protect);
+router.get('/dashboard-stats', getDashboardStats);
+router.post('/', upload.single('photo'), logVisit);
+router.get('/', getVisits);
+router.get('/:id', getVisit);
+router.patch('/:id', updateVisit);
+router.delete('/:id', deleteVisit);
+module.exports = router;

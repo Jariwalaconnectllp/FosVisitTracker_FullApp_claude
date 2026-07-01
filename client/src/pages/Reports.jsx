@@ -3,11 +3,12 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pi
 import api from '../services/api';
 import SearchableDropdown from '../components/common/SearchableDropdown';
 import Loader from '../components/common/Loader';
-import { formatDate, MONTHS, currentMonthYear, timeAgoLabel } from '../utils/dateHelpers';
+import { formatDate, formatDateTime, MONTHS, currentMonthYear, timeAgoLabel } from '../utils/dateHelpers';
 import { purposeLabel, categoryBadge } from '../utils/formatters';
 
 const TABS = [
   { id: 'dealer-visits', label: 'Dealer Visit Report' },
+  { id: 'date-range', label: '📅 Date Range Report' },
   { id: 'salesman-perf', label: 'Salesman Performance' },
   { id: 'monthly-summary', label: 'Monthly Summary' },
   { id: 'dealer-coverage', label: 'Dealer Coverage' },
@@ -34,6 +35,7 @@ export default function Reports() {
       </div>
 
       {tab === 'dealer-visits' && <DealerVisitReport />}
+      {tab === 'date-range' && <DateRangeReport />}
       {tab === 'salesman-perf' && <SalesmanPerformanceReport />}
       {tab === 'monthly-summary' && <MonthlySummaryReport />}
       {tab === 'dealer-coverage' && <DealerCoverageReport />}
@@ -301,6 +303,114 @@ function PurposeAnalysisReport() {
             </table>
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+function DateRangeReport() {
+  const now = new Date();
+  const firstDay = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-01`;
+  const today = now.toISOString().split('T')[0];
+
+  const [fromDate, setFromDate] = useState(firstDay);
+  const [toDate, setToDate] = useState(today);
+  const [salesman, setSalesman] = useState(null);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const fetchSalesmen = useCallback(async (q) => {
+    const { data } = await api.get('/salesmen');
+    return data.filter(s => s.name.toLowerCase().includes(q.toLowerCase()));
+  }, []);
+
+  const run = async () => {
+    setLoading(true);
+    try {
+      const params = { fromDate, toDate };
+      if (salesman) params.salesmanId = salesman.id;
+      const { data } = await api.get('/reports/salesman-date-range', { params });
+      setData(data);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const exportExcel = () => {
+    const base = import.meta.env.VITE_API_URL || '/api/v1';
+    const smParam = salesman ? `&salesmanId=${salesman.id}` : '';
+    window.open(`${base}/reports/export/excel?type=date-range&fromDate=${fromDate}&toDate=${toDate}${smParam}&token=${localStorage.getItem('token')}`, '_blank');
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="card flex flex-wrap gap-3 items-end">
+        <div>
+          <label className="label">From Date</label>
+          <input type="date" className="input" value={fromDate} max={toDate} onChange={(e) => setFromDate(e.target.value)} />
+        </div>
+        <div>
+          <label className="label">To Date</label>
+          <input type="date" className="input" value={toDate} min={fromDate} max={today} onChange={(e) => setToDate(e.target.value)} />
+        </div>
+        <div className="flex-1 min-w-[220px]">
+          <label className="label">Salesman (optional — leave blank for all)</label>
+          <SearchableDropdown value={salesman} onChange={setSalesman} fetchOptions={fetchSalesmen} placeholder="All salesmen..." minChars={0} />
+        </div>
+        <button onClick={run} disabled={loading} className="btn-primary">
+          {loading ? 'Loading...' : '🔍 Run Report'}
+        </button>
+      </div>
+
+      {data && (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="stat-card"><span className="text-xs text-gray-500 uppercase">Total Visits</span><span className="text-3xl font-bold text-blue-600">{data.summary.total}</span><span className="text-xs text-gray-400">{formatDate(data.summary.fromDate)} → {formatDate(data.summary.toDate)}</span></div>
+            {data.summary.byVisitor.map((v, i) => (
+              <div key={i} className="stat-card">
+                <span className="text-xs text-gray-500 uppercase">{v.name} ({v.role})</span>
+                <span className="text-3xl font-bold text-green-600">{v.count}</span>
+                <span className="text-xs text-gray-400">visits in range</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="card">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="font-semibold text-gray-900">Visit Details ({data.visits.length})</h3>
+              <button onClick={exportExcel} className="btn-secondary text-xs">📥 Export Excel</button>
+            </div>
+            <div className="table-container">
+              <table className="table">
+                <thead><tr>
+                  <th className="th">Visit Date</th>
+                  <th className="th">Uploaded At</th>
+                  <th className="th">Visitor</th>
+                  <th className="th">Role</th>
+                  <th className="th">Dealer</th>
+                  <th className="th">City</th>
+                  <th className="th">Purpose</th>
+                  <th className="th">Remarks</th>
+                </tr></thead>
+                <tbody className="divide-y divide-gray-100 bg-white">
+                  {data.visits.map(v => (
+                    <tr key={v.id}>
+                      <td className="td">{formatDate(v.visitDate)}</td>
+                      <td className="td text-xs text-gray-400">{formatDateTime(v.createdAt)}</td>
+                      <td className="td font-medium">{v.visitor.name}</td>
+                      <td className="td"><span className={v.visitorRole === 'BM' ? 'badge-amber' : 'badge-blue'}>{v.visitorRole}</span></td>
+                      <td className="td">{v.dealer?.name}</td>
+                      <td className="td text-gray-400">{v.dealer?.city}</td>
+                      <td className="td">{purposeLabel(v.purpose)}</td>
+                      <td className="td max-w-xs truncate text-gray-500">{v.remarks}</td>
+                    </tr>
+                  ))}
+                  {data.visits.length === 0 && <tr><td colSpan={8} className="td text-center py-8 text-gray-400">No visits found in this date range</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
     </div>
   );

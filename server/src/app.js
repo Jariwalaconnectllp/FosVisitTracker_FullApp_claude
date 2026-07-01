@@ -10,6 +10,8 @@ const salesmanRoutes = require('./routes/salesmen.routes');
 const reportRoutes = require('./routes/reports.routes');
 const notificationRoutes = require('./routes/notifications.routes');
 
+const importRoutes = require('./routes/import.routes');
+
 const app = express();
 
 app.use(cors({
@@ -27,6 +29,7 @@ app.use('/api/v1/salesmen', salesmanRoutes);
 app.use('/api/v1/reports', reportRoutes);
 app.use('/api/v1/notifications', notificationRoutes);
 
+app.use('/api/v1/import', importRoutes);
 app.get('/api/v1/health', (req, res) => res.json({ status: 'ok', timestamp: new Date() }));
 
 app.use((err, req, res, next) => {

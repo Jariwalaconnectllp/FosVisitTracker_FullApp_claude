@@ -2,8 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 import { TableSkeleton } from '../components/common/Loader';
 import Modal from '../components/common/Modal';
-import { formatDate, formatDateTime, MONTHS, currentMonthYear } from '../utils/dateHelpers';
-import { purposeLabel, statusBadge } from '../utils/formatters';
+import { formatDate, formatDateTime, MONTHS, currentMonthYear } from '../utils/dateHelpers';import { purposeLabel, statusBadge } from '../utils/formatters';
 import toast from 'react-hot-toast';
 
 export default function MyVisits() {
@@ -97,6 +96,7 @@ export default function MyVisits() {
                   <div className="min-w-0">
                     <p className="font-medium text-gray-900 truncate">{v.dealer?.name}</p>
                     <p className="text-xs text-gray-400">{formatDate(v.visitDate)} • {purposeLabel(v.purpose)}</p>
+                    <p className="text-xs text-gray-300">Uploaded: {formatDateTime(v.createdAt)}</p>
                   </div>
                 </div>
                 <span className={statusBadge(v.status)}>{v.status}</span>
@@ -126,10 +126,11 @@ export default function MyVisits() {
               <span className={statusBadge(selected.status)}>{selected.status}</span>
             </div>
             <div className="grid grid-cols-2 gap-3 text-sm">
-              <div><p className="text-gray-400 text-xs">Date</p><p className="text-gray-800">{formatDate(selected.visitDate)}</p></div>
-              <div><p className="text-gray-400 text-xs">Time</p><p className="text-gray-800">{selected.visitTime || '-'}</p></div>
+              <div><p className="text-gray-400 text-xs">Visit Date</p><p className="text-gray-800">{formatDate(selected.visitDate)}</p></div>
+              <div><p className="text-gray-400 text-xs">Visit Time</p><p className="text-gray-800">{selected.visitTime || '-'}</p></div>
               <div><p className="text-gray-400 text-xs">Purpose</p><p className="text-gray-800">{purposeLabel(selected.purpose)}</p></div>
               <div><p className="text-gray-400 text-xs">Visitor</p><p className="text-gray-800">{selected.visitor?.name} ({selected.visitorRole})</p></div>
+              <div className="col-span-2"><p className="text-gray-400 text-xs">Uploaded At</p><p className="text-gray-800 font-medium">{formatDateTime(selected.createdAt)}</p></div>
             </div>
             <div><p className="text-gray-400 text-xs">Remarks</p><p className="text-gray-700 text-sm">{selected.remarks}</p></div>
             {selected.outcome && <div><p className="text-gray-400 text-xs">Outcome</p><p className="text-gray-700 text-sm">{selected.outcome}</p></div>}

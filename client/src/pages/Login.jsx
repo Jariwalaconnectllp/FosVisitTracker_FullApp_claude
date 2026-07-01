@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
+import { COMPANY_NAME, COMPANY_TAGLINE, LOGO_PATH, USE_LOGO } from '../config';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -30,9 +31,15 @@ export default function Login() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-700 to-blue-900 px-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-white rounded-2xl shadow-lg mb-4 text-3xl">🗺️</div>
-          <h1 className="text-2xl font-bold text-white">FOS Visit Tracker</h1>
-          <p className="text-blue-200 text-sm mt-1">Field Visit Management System</p>
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-white rounded-2xl shadow-lg mb-4">
+            {USE_LOGO ? (
+              <img src={LOGO_PATH} alt={COMPANY_NAME} className="h-10 object-contain" />
+            ) : (
+              <span className="text-3xl">🗺️</span>
+            )}
+          </div>
+          <h1 className="text-2xl font-bold text-white">{COMPANY_NAME}</h1>
+          <p className="text-blue-200 text-sm mt-1">{COMPANY_TAGLINE}</p>
         </div>
 
         <div className="bg-white rounded-2xl shadow-2xl p-8">
@@ -52,10 +59,7 @@ export default function Login() {
           </form>
 
           <div className="mt-6 pt-6 border-t border-gray-100 text-xs text-gray-400 space-y-1">
-            <p className="font-medium text-gray-500 mb-2">Demo Credentials:</p>
-            <p>Admin: admin@company.com / Admin@1234</p>
-            <p>BM: bm1@company.com / BM@1234</p>
-            <p>Salesman: salesman1@company.com / Sales@1234</p>
+            
           </div>
         </div>
       </div>

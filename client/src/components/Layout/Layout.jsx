@@ -2,6 +2,10 @@ import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useState, useEffect } from 'react';
 import api from '../../services/api';
+import { COMPANY_NAME, COMPANY_TAGLINE, LOGO_PATH, USE_LOGO, APP_TITLE } from '../../config';
+
+// Update browser tab title
+document.title = APP_TITLE;
 
 const icons = {
   dashboard: '📊', logVisit: '➕', myVisits: '📋', targets: '🎯',
@@ -36,12 +40,14 @@ export default function Layout() {
     { to: '/set-targets', label: 'Set Targets', icon: '🎯' },
     { to: '/manage-salesmen', label: 'Salesmen', icon: '👥' },
     { to: '/manage-dealers', label: 'Dealers', icon: '🏪' },
+    { to: '/import', label: 'Import Data', icon: '📥' },
     { to: '/reports', label: 'Reports', icon: '📈' },
   ];
 
   const adminLinks = [
     { to: '/admin', label: 'Admin Panel', icon: '⚙️' },
     { to: '/manage-dealers', label: 'Dealers', icon: '🏪' },
+    { to: '/import', label: 'Import Data', icon: '📥' },
     { to: '/reports', label: 'Reports', icon: '📈' },
   ];
 
@@ -99,8 +105,12 @@ export default function Layout() {
       {/* Desktop Sidebar */}
       <div className="hidden lg:flex w-64 bg-blue-800 flex-col flex-shrink-0">
         <div className="p-4 border-b border-blue-700">
-          <h1 className="text-white font-bold text-lg">🗺️ FOS Tracker</h1>
-          <p className="text-blue-300 text-xs">Field Visit Management</p>
+          {USE_LOGO ? (
+            <img src={LOGO_PATH} alt={COMPANY_NAME} className="h-10 object-contain mb-1" />
+          ) : (
+            <h1 className="text-white font-bold text-lg">🗺️ {COMPANY_NAME}</h1>
+          )}
+          <p className="text-blue-300 text-xs">{COMPANY_TAGLINE}</p>
         </div>
         <SidebarContent />
       </div>
@@ -111,7 +121,11 @@ export default function Layout() {
           <div className="fixed inset-0 bg-black bg-opacity-50" onClick={() => setMobileOpen(false)} />
           <div className="relative w-72 bg-blue-800 flex flex-col shadow-2xl">
             <div className="p-4 border-b border-blue-700 flex justify-between items-center">
-              <h1 className="text-white font-bold text-lg">🗺️ FOS Tracker</h1>
+              {USE_LOGO ? (
+                <img src={LOGO_PATH} alt={COMPANY_NAME} className="h-8 object-contain" />
+              ) : (
+                <h1 className="text-white font-bold text-lg">🗺️ {COMPANY_NAME}</h1>
+              )}
               <button onClick={() => setMobileOpen(false)} className="text-white text-2xl">✕</button>
             </div>
             <SidebarContent />

@@ -1,11 +1,14 @@
 const router = require('express').Router();
-const { getSalesmen, getSalesman, createSalesman, updateSalesman, toggleSalesman, getBMs, createBM } = require('../controllers/salesmen.controller');
+const { getSalesmen, getSalesman, createSalesman, updateSalesman, toggleSalesman, getBMs, getBM, updateBM, toggleBM, createBM } = require('../controllers/salesmen.controller');
 const { protect, requireRole } = require('../middleware/auth.middleware');
 router.use(protect);
 router.get('/', getSalesmen);
 router.post('/', requireRole('BM', 'ADMIN'), createSalesman);
 router.get('/bms', requireRole('ADMIN'), getBMs);
 router.post('/bms', requireRole('ADMIN'), createBM);
+router.get('/bms/:id', requireRole('ADMIN'), getBM);
+router.patch('/bms/:id', requireRole('ADMIN'), updateBM);
+router.patch('/bms/:id/toggle', requireRole('ADMIN'), toggleBM);
 router.get('/:id', getSalesman);
 router.patch('/:id', requireRole('BM', 'ADMIN'), updateSalesman);
 router.patch('/:id/toggle', requireRole('BM', 'ADMIN'), toggleSalesman);

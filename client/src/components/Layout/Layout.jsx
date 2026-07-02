@@ -92,6 +92,11 @@ export default function Layout() {
           Notifications
           {unread > 0 && <span className="ml-auto bg-red-500 text-white text-xs rounded-full px-1.5 py-0.5 min-w-[20px] text-center">{unread}</span>}
         </NavLink>
+        <NavLink to="/change-password" onClick={() => setMobileOpen(false)}
+          className="flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-blue-100 hover:bg-blue-700 hover:text-white transition-colors">
+          <span className="text-base">🔒</span>
+          Change Password
+        </NavLink>
         <button onClick={logout}
           className="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-blue-100 hover:bg-red-600 hover:text-white transition-colors">
           <span className="text-base">🚪</span> Logout

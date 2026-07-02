@@ -18,6 +18,7 @@ const DealerDetail = lazy(() => import('./pages/DealerDetail'));
 const AdminPanel = lazy(() => import('./pages/AdminPanel'));
 const Notifications = lazy(() => import('./pages/Notifications'));
 const ImportData = lazy(() => import('./pages/ImportData'));
+const ChangePassword = lazy(() => import('./pages/ChangePassword'));
 
 function PrivateRoute({ children, roles }) {
   const { user, loading } = useAuth();
@@ -56,6 +57,7 @@ export default function App() {
             <Route path="dealers/:id" element={<DealerDetail />} />
             <Route path="admin" element={<PrivateRoute roles={['ADMIN']}><AdminPanel /></PrivateRoute>} />
             <Route path="import" element={<PrivateRoute roles={['BM','ADMIN']}><ImportData /></PrivateRoute>} />
+            <Route path="change-password" element={<PrivateRoute><ChangePassword /></PrivateRoute>} />
             <Route path="notifications" element={<Notifications />} />
           </Route>
         </Routes>

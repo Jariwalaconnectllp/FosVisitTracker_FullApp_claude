@@ -3,26 +3,21 @@ const bcrypt = require('bcryptjs');
 const ExcelJS = require('exceljs');
 const prisma = new PrismaClient();
 
-// Import dealers from uploaded Excel
+// ── IMPORT DEALERS ────────────────────────────────────────────
 const importDealers = async (req, res) => {
   if (!req.file) return res.status(400).json({ message: 'No file uploaded' });
-
   try {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(req.file.buffer);
     const ws = workbook.worksheets[0];
-
     const results = { success: 0, failed: 0, errors: [] };
-
-    // Skip header row, process from row 2
     const rows = [];
     ws.eachRow((row, rowNum) => {
-      if (rowNum === 1) return; // skip header
-      const vals = row.values; // vals[1] is col A, vals[2] is col B, etc.
-      if (!vals[1]) return; // skip empty rows
+      if (rowNum === 1) return;
+      const vals = row.values;
+      if (!vals[1] && !vals[2]) return;
       rows.push({ rowNum, vals });
     });
-
     for (const { rowNum, vals } of rows) {
       try {
         const dealerCode = String(vals[1] || '').trim();
@@ -33,92 +28,95 @@ const importDealers = async (req, res) => {
         const region = String(vals[6] || '').trim();
         const address = String(vals[7] || '').trim();
         const category = String(vals[8] || 'GENERAL').trim().toUpperCase();
+        const bmEmail = String(vals[9] || '').trim().toLowerCase(); // NEW: BM email for mapping
 
-        if (!dealerCode || !name) {
-          results.errors.push(`Row ${rowNum}: Dealer Code and Name are required`);
-          results.failed++;
-          continue;
-        }
+        if (!dealerCode || !name) { results.errors.push(`Row ${rowNum}: Dealer Code and Name required`); results.failed++; continue; }
+        const validCats = ['PLATINUM', 'GOLD', 'SILVER', 'GENERAL'];
+        const finalCategory = validCats.includes(category) ? category : 'GENERAL';
 
-        const validCategories = ['PLATINUM', 'GOLD', 'SILVER', 'GENERAL'];
-        const finalCategory = validCategories.includes(category) ? category : 'GENERAL';
-
-        await prisma.dealer.upsert({
+        const dealer = await prisma.dealer.upsert({
           where: { dealerCode },
           update: { name, shopName, phone, city, region, address, category: finalCategory },
           create: { dealerCode, name, shopName, phone, city, region, address, category: finalCategory },
         });
+
+        // If BM email provided, assign BM to this dealer
+        if (bmEmail) {
+          const bm = await prisma.user.findFirst({ where: { email: { equals: bmEmail, mode: 'insensitive' }, role: 'BM' } });
+          if (bm) {
+            const exists = await prisma.dealerAssignment.findFirst({ where: { dealerId: dealer.id, bmId: bm.id } });
+            if (!exists) {
+              await prisma.dealerAssignment.create({ data: { dealerId: dealer.id, bmId: bm.id, assignedBy: req.user.id, isPrimary: true } });
+            }
+          }
+        }
         results.success++;
       } catch (err) {
         results.errors.push(`Row ${rowNum}: ${err.message}`);
         results.failed++;
       }
     }
-
     res.json({ message: `Import complete: ${results.success} dealers added/updated, ${results.failed} failed`, ...results });
   } catch (err) {
-    res.status(500).json({ message: 'Failed to parse Excel file: ' + err.message });
+    res.status(500).json({ message: 'Failed to parse file: ' + err.message });
   }
 };
 
-// Import salesmen from uploaded Excel
+// ── IMPORT SALESMEN ──────────────────────────────────────────
 const importSalesmen = async (req, res) => {
   if (!req.file) return res.status(400).json({ message: 'No file uploaded' });
-
   try {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(req.file.buffer);
     const ws = workbook.worksheets[0];
-
     const results = { success: 0, failed: 0, errors: [] };
-
     const rows = [];
     ws.eachRow((row, rowNum) => {
       if (rowNum === 1) return;
       const vals = row.values;
-      if (!vals[1]) return;
+      if (!vals[1] && !vals[2]) return;
       rows.push({ rowNum, vals });
     });
-
     for (const { rowNum, vals } of rows) {
       try {
         const name = String(vals[1] || '').trim();
         const email = String(vals[2] || '').trim().toLowerCase();
         const phone = String(vals[3] || '').trim();
         const region = String(vals[4] || '').trim();
-        const password = String(vals[5] || 'Sales@1234').trim();
+        const password = String(vals[5] || '').trim();
+        const bmEmail = String(vals[6] || '').trim().toLowerCase(); // BM email to link
 
-        if (!name || !email) {
-          results.errors.push(`Row ${rowNum}: Name and Email are required`);
-          results.failed++;
-          continue;
+        if (!name || !email) { results.errors.push(`Row ${rowNum}: Name and Email required`); results.failed++; continue; }
+
+        let bmId = req.user.role === 'BM' ? req.user.id : null;
+        if (bmEmail) {
+          const bm = await prisma.user.findFirst({ where: { email: { equals: bmEmail, mode: 'insensitive' }, role: 'BM' } });
+          if (bm) bmId = bm.id;
         }
 
-        const hashed = await bcrypt.hash(password, 10);
-
-        await prisma.user.upsert({
-          where: { email },
-          update: { name, phone, region },
-          create: { name, email, phone, region, password: hashed, role: 'SALESMAN', bmId: req.user.role === 'BM' ? req.user.id : null },
-        });
+        const existing = await prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
+        if (existing) {
+          await prisma.user.update({ where: { id: existing.id }, data: { name, phone, region, ...(bmId && { bmId }) } });
+        } else {
+          const hashed = await bcrypt.hash(password || 'Sales@1234', 10);
+          await prisma.user.create({ data: { name, email, phone, region, password: hashed, role: 'SALESMAN', bmId } });
+        }
         results.success++;
       } catch (err) {
         results.errors.push(`Row ${rowNum}: ${err.message}`);
         results.failed++;
       }
     }
-
     res.json({ message: `Import complete: ${results.success} salesmen added/updated, ${results.failed} failed`, ...results });
   } catch (err) {
-    res.status(500).json({ message: 'Failed to parse Excel file: ' + err.message });
+    res.status(500).json({ message: 'Failed to parse file: ' + err.message });
   }
 };
 
-// Download blank template Excel for dealers
+// ── TEMPLATES ────────────────────────────────────────────────
 const dealerTemplate = async (req, res) => {
   const workbook = new ExcelJS.Workbook();
   const ws = workbook.addWorksheet('Dealers');
-
   ws.columns = [
     { header: 'Dealer Code *', key: 'dealerCode', width: 15 },
     { header: 'Dealer Name *', key: 'name', width: 25 },
@@ -127,57 +125,107 @@ const dealerTemplate = async (req, res) => {
     { header: 'City', key: 'city', width: 15 },
     { header: 'Region', key: 'region', width: 15 },
     { header: 'Address', key: 'address', width: 35 },
-    { header: 'Category (PLATINUM/GOLD/SILVER/GENERAL)', key: 'category', width: 40 },
+    { header: 'Category (PLATINUM/GOLD/SILVER/GENERAL)', key: 'category', width: 42 },
+    { header: 'BM Email (to auto-assign BM)', key: 'bmEmail', width: 30 },
   ];
-
-  // Style header
   ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
   ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A56DB' } };
-  ws.getRow(1).height = 20;
-
-  // Add sample rows
-  ws.addRow(['GJ001', 'Haresh Electricals', 'Haresh Electricals & Hardware', '9876543210', 'Surat', 'Gujarat', 'Ring Road, Surat', 'PLATINUM']);
-  ws.addRow(['GJ002', 'Bhavesh Trading Co', 'Bhavesh Trading', '9876543211', 'Ahmedabad', 'Gujarat', 'CG Road, Ahmedabad', 'GOLD']);
-
-  // Add note row
+  ws.getRow(1).height = 22;
+  ws.addRow(['GJ001', 'Haresh Electricals', 'Haresh Elec & HW', '9876543210', 'Surat', 'Gujarat', 'Ring Road, Surat', 'PLATINUM', 'bm1@yourcompany.com']);
+  ws.addRow(['GJ002', 'Bhavesh Trading', 'Bhavesh Trading Co', '9876543211', 'Ahmedabad', 'Gujarat', 'CG Road, Ahmedabad', 'GOLD', 'bm1@yourcompany.com']);
   ws.addRow([]);
-  const noteRow = ws.addRow(['← Fill your data from row 2. Do NOT change column headers. * = Required fields.']);
-  noteRow.font = { italic: true, color: { argb: 'FF888888' } };
-
+  const note = ws.addRow(['← Fill from row 2. Do NOT change headers. Dealer Code is unique key (updates if exists). BM Email in col I auto-assigns the BM.']);
+  note.font = { italic: true, color: { argb: 'FF888888' } };
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', 'attachment; filename="dealer-import-template.xlsx"');
   await workbook.xlsx.write(res);
   res.end();
 };
 
-// Download blank template Excel for salesmen
 const salesmanTemplate = async (req, res) => {
   const workbook = new ExcelJS.Workbook();
   const ws = workbook.addWorksheet('Salesmen');
-
   ws.columns = [
     { header: 'Full Name *', key: 'name', width: 25 },
-    { header: 'Email *', key: 'email', width: 30 },
+    { header: 'Email *', key: 'email', width: 32 },
     { header: 'Phone', key: 'phone', width: 15 },
     { header: 'Region', key: 'region', width: 20 },
-    { header: 'Initial Password (leave blank for Sales@1234)', key: 'password', width: 40 },
+    { header: 'Initial Password (blank = Sales@1234)', key: 'password', width: 38 },
+    { header: 'BM Email (to link salesman to BM)', key: 'bmEmail', width: 32 },
   ];
-
   ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
   ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A56DB' } };
-  ws.getRow(1).height = 20;
-
-  ws.addRow(['Amit Patel', 'amit.patel@yourcompany.com', '9876543210', 'Gujarat', '']);
-  ws.addRow(['Suresh Kumar', 'suresh.kumar@yourcompany.com', '9876543211', 'Maharashtra', '']);
-
+  ws.getRow(1).height = 22;
+  ws.addRow(['Amit Patel', 'amit.patel@yourcompany.com', '9876543210', 'Gujarat', '', 'bm1@yourcompany.com']);
+  ws.addRow(['Suresh Kumar', 'suresh.kumar@yourcompany.com', '9876543211', 'Maharashtra', '', 'bm2@yourcompany.com']);
   ws.addRow([]);
-  const noteRow = ws.addRow(['← Fill your data from row 2. Do NOT change column headers. * = Required fields.']);
-  noteRow.font = { italic: true, color: { argb: 'FF888888' } };
-
+  const note = ws.addRow(['← Fill from row 2. BM Email in col F auto-links salesman to their BM. A salesman can appear in multiple rows with different BMs.']);
+  note.font = { italic: true, color: { argb: 'FF888888' } };
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', 'attachment; filename="salesman-import-template.xlsx"');
   await workbook.xlsx.write(res);
   res.end();
 };
 
-module.exports = { importDealers, importSalesmen, dealerTemplate, salesmanTemplate };
+// ── BM TEMPLATE ───────────────────────────────────────────────
+const bmTemplate = async (req, res) => {
+  const workbook = new ExcelJS.Workbook();
+  const ws = workbook.addWorksheet('BranchManagers');
+  ws.columns = [
+    { header: 'Full Name *', key: 'name', width: 25 },
+    { header: 'Email *', key: 'email', width: 32 },
+    { header: 'Phone', key: 'phone', width: 15 },
+    { header: 'Region', key: 'region', width: 20 },
+    { header: 'Initial Password (blank = BM@1234)', key: 'password', width: 38 },
+    { header: 'Business Head Email (to link BM to BH)', key: 'bhEmail', width: 35 },
+  ];
+  ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A56DB' } };
+  ws.getRow(1).height = 22;
+  ws.addRow(['Rajesh Sharma', 'rajesh.sharma@yourcompany.com', '9876543210', 'Gujarat', '', 'bh1@yourcompany.com']);
+  ws.addRow(['Priya Mehta', 'priya.mehta@yourcompany.com', '9876543211', 'Maharashtra', '', 'bh1@yourcompany.com']);
+  ws.addRow([]);
+  const note = ws.addRow(['← Fill from row 2. BH Email in col F auto-links this BM to their Business Head.']);
+  note.font = { italic: true, color: { argb: 'FF888888' } };
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', 'attachment; filename="bm-import-template.xlsx"');
+  await workbook.xlsx.write(res);
+  res.end();
+};
+
+// ── IMPORT BMs ────────────────────────────────────────────────
+const importBMs = async (req, res) => {
+  if (!req.file) return res.status(400).json({ message: 'No file uploaded' });
+  try {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(req.file.buffer);
+    const ws = workbook.worksheets[0];
+    const results = { success: 0, failed: 0, errors: [] };
+    const rows = [];
+    ws.eachRow((row, rowNum) => { if (rowNum === 1) return; const vals = row.values; if (!vals[1] && !vals[2]) return; rows.push({ rowNum, vals }); });
+    for (const { rowNum, vals } of rows) {
+      try {
+        const name = String(vals[1] || '').trim();
+        const email = String(vals[2] || '').trim().toLowerCase();
+        const phone = String(vals[3] || '').trim();
+        const region = String(vals[4] || '').trim();
+        const password = String(vals[5] || '').trim();
+        const bhEmail = String(vals[6] || '').trim().toLowerCase();
+        if (!name || !email) { results.errors.push(`Row ${rowNum}: Name and Email required`); results.failed++; continue; }
+        let bhId = null;
+        if (bhEmail) { const bh = await prisma.user.findFirst({ where: { email: { equals: bhEmail, mode: 'insensitive' }, role: 'BH' } }); if (bh) bhId = bh.id; }
+        const existing = await prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
+        if (existing) {
+          await prisma.user.update({ where: { id: existing.id }, data: { name, phone, region, ...(bhId && { bhId }) } });
+        } else {
+          const hashed = await bcrypt.hash(password || 'BM@1234', 10);
+          await prisma.user.create({ data: { name, email, phone, region, password: hashed, role: 'BM', bhId } });
+        }
+        results.success++;
+      } catch (err) { results.errors.push(`Row ${rowNum}: ${err.message}`); results.failed++; }
+    }
+    res.json({ message: `Import complete: ${results.success} BMs added/updated, ${results.failed} failed`, ...results });
+  } catch (err) { res.status(500).json({ message: 'Failed to parse file: ' + err.message }); }
+};
+
+module.exports = { importDealers, importSalesmen, importBMs, dealerTemplate, salesmanTemplate, bmTemplate };

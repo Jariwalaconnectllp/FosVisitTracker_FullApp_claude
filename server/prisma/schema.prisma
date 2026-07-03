@@ -10,6 +10,7 @@ datasource db {
 
 enum Role {
   ADMIN
+  BH
   BM
   SALESMAN
 }
@@ -50,18 +51,21 @@ enum NotificationType {
 }
 
 model User {
-  id        String   @id @default(uuid())
+  id        String   @id @default(cuid())
   name      String
   email     String   @unique
   password  String
   phone     String?
   role      Role
+  bhId      String?
   bmId      String?
   region    String?
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  bh              User?              @relation("BMtoBH", fields: [bhId], references: [id])
+  managedBMs      User[]             @relation("BMtoBH")
   bm              User?              @relation("SalesmanBM", fields: [bmId], references: [id])
   salesmen        User[]             @relation("SalesmanBM")
   visits          Visit[]
@@ -71,6 +75,7 @@ model User {
   assignedDeals   DealerAssignment[] @relation("AssignedByUser")
   notifications   Notification[]
 
+  @@index([bhId])
   @@index([bmId])
   @@index([role])
   @@map("users")
@@ -150,16 +155,19 @@ model VisitTarget {
 model DealerAssignment {
   id         String   @id @default(uuid())
   dealerId   String
-  salesmanId String
+  salesmanId String?
+  bmId       String?
   assignedBy String?
   assignedAt DateTime @default(now())
   isPrimary  Boolean  @default(true)
 
-  dealer   Dealer @relation(fields: [dealerId], references: [id])
-  salesman User   @relation("SalesmanAssignments", fields: [salesmanId], references: [id])
-  assigner User?  @relation("AssignedByUser", fields: [assignedBy], references: [id])
+  dealer   Dealer  @relation(fields: [dealerId], references: [id])
+  salesman User?   @relation("SalesmanAssignments", fields: [salesmanId], references: [id])
+  assigner User?   @relation("AssignedByUser", fields: [assignedBy], references: [id])
 
-  @@unique([dealerId, salesmanId])
+  @@index([dealerId])
+  @@index([salesmanId])
+  @@index([bmId])
   @@map("dealer_assignments")
 }
 

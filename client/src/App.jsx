@@ -10,6 +10,8 @@ const LogVisit = lazy(() => import('./pages/LogVisit'));
 const MyVisits = lazy(() => import('./pages/MyVisits'));
 const Targets = lazy(() => import('./pages/Targets'));
 const BMDashboard = lazy(() => import('./pages/BMDashboard'));
+const BHDashboard = lazy(() => import('./pages/BHDashboard'));
+const BHBMDetail = lazy(() => import('./pages/BHBMDetail'));
 const SetTargets = lazy(() => import('./pages/SetTargets'));
 const ManageSalesmen = lazy(() => import('./pages/ManageSalesmen'));
 const ManageDealers = lazy(() => import('./pages/ManageDealers'));
@@ -22,7 +24,7 @@ const ChangePassword = lazy(() => import('./pages/ChangePassword'));
 
 function PrivateRoute({ children, roles }) {
   const { user, loading } = useAuth();
-  if (loading) return <div className="flex items-center justify-center h-screen"><div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"/></div>;
+  if (loading) return <div className="flex items-center justify-center h-screen"><Loader size="lg" /></div>;
   if (!user) return <Navigate to="/login" replace />;
   if (roles && !roles.includes(user.role)) return <Navigate to="/" replace />;
   return children;
@@ -32,6 +34,7 @@ function RoleRedirect() {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" />;
   if (user.role === 'BM') return <Navigate to="/bm-dashboard" />;
+  if (user.role === 'BH') return <Navigate to="/bh-dashboard" />;
   if (user.role === 'ADMIN') return <Navigate to="/admin" />;
   return <Navigate to="/dashboard" />;
 }
@@ -41,26 +44,28 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Suspense fallback={<div className="flex items-center justify-center h-screen"><Loader size="lg" /></div>}>
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
-            <Route index element={<RoleRedirect />} />
-            <Route path="dashboard" element={<PrivateRoute roles={['SALESMAN']}><Dashboard /></PrivateRoute>} />
-            <Route path="log-visit" element={<PrivateRoute roles={['SALESMAN', 'BM']}><LogVisit /></PrivateRoute>} />
-            <Route path="my-visits" element={<PrivateRoute roles={['SALESMAN', 'BM']}><MyVisits /></PrivateRoute>} />
-            <Route path="targets" element={<PrivateRoute roles={['SALESMAN']}><Targets /></PrivateRoute>} />
-            <Route path="bm-dashboard" element={<PrivateRoute roles={['BM']}><BMDashboard /></PrivateRoute>} />
-            <Route path="set-targets" element={<PrivateRoute roles={['BM', 'ADMIN']}><SetTargets /></PrivateRoute>} />
-            <Route path="manage-salesmen" element={<PrivateRoute roles={['BM', 'ADMIN']}><ManageSalesmen /></PrivateRoute>} />
-            <Route path="manage-dealers" element={<PrivateRoute roles={['BM', 'ADMIN']}><ManageDealers /></PrivateRoute>} />
-            <Route path="reports" element={<PrivateRoute roles={['BM', 'ADMIN']}><Reports /></PrivateRoute>} />
-            <Route path="dealers/:id" element={<DealerDetail />} />
-            <Route path="admin" element={<PrivateRoute roles={['ADMIN']}><AdminPanel /></PrivateRoute>} />
-            <Route path="import" element={<PrivateRoute roles={['BM','ADMIN']}><ImportData /></PrivateRoute>} />
-            <Route path="change-password" element={<PrivateRoute><ChangePassword /></PrivateRoute>} />
-            <Route path="notifications" element={<Notifications />} />
-          </Route>
-        </Routes>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
+              <Route index element={<RoleRedirect />} />
+              <Route path="dashboard" element={<PrivateRoute roles={['SALESMAN']}><Dashboard /></PrivateRoute>} />
+              <Route path="log-visit" element={<PrivateRoute roles={['SALESMAN', 'BM']}><LogVisit /></PrivateRoute>} />
+              <Route path="my-visits" element={<PrivateRoute roles={['SALESMAN', 'BM']}><MyVisits /></PrivateRoute>} />
+              <Route path="targets" element={<PrivateRoute roles={['SALESMAN']}><Targets /></PrivateRoute>} />
+              <Route path="bm-dashboard" element={<PrivateRoute roles={['BM']}><BMDashboard /></PrivateRoute>} />
+              <Route path="bh-dashboard" element={<PrivateRoute roles={['BH']}><BHDashboard /></PrivateRoute>} />
+              <Route path="bh/bm/:id" element={<PrivateRoute roles={['BH','ADMIN']}><BHBMDetail /></PrivateRoute>} />
+              <Route path="set-targets" element={<PrivateRoute roles={['BM', 'ADMIN']}><SetTargets /></PrivateRoute>} />
+              <Route path="manage-salesmen" element={<PrivateRoute roles={['BM', 'BH', 'ADMIN']}><ManageSalesmen /></PrivateRoute>} />
+              <Route path="manage-dealers" element={<PrivateRoute roles={['BM', 'BH', 'ADMIN']}><ManageDealers /></PrivateRoute>} />
+              <Route path="reports" element={<PrivateRoute roles={['BM', 'BH', 'ADMIN']}><Reports /></PrivateRoute>} />
+              <Route path="dealers/:id" element={<DealerDetail />} />
+              <Route path="admin" element={<PrivateRoute roles={['ADMIN']}><AdminPanel /></PrivateRoute>} />
+              <Route path="import" element={<PrivateRoute roles={['BM', 'BH', 'ADMIN']}><ImportData /></PrivateRoute>} />
+              <Route path="change-password" element={<PrivateRoute><ChangePassword /></PrivateRoute>} />
+              <Route path="notifications" element={<Notifications />} />
+            </Route>
+          </Routes>
         </Suspense>
       </BrowserRouter>
     </AuthProvider>
